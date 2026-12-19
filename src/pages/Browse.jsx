@@ -162,6 +162,8 @@ function ListingCard({ listing, navigate, userId }) {
           <img
             src={photo}
             alt={listing.title}
+            loading="lazy"
+            decoding="async"
             style={{
               width: '100%', height: '200px',
               objectFit: 'cover', display: 'block',

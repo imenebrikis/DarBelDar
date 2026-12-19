@@ -98,6 +98,30 @@ const inp = {
   fontFamily: "inherit", boxSizing: "border-box", transition: "border-color 0.15s, box-shadow 0.15s",
 };
 
+// Shrink a listing photo before upload: longest side 1600px, JPEG 80%. Phone photos are
+// 3-5 MB; this lands them around 200-400 KB. Keeps the original if the browser can't
+// decode it (e.g. HEIC outside Safari) or if re-encoding wouldn't save bytes.
+// 360° tour files are uploaded untouched — panoramas need their full resolution.
+async function compressPhoto(file, maxSide = 1600) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // transparent PNG areas -> white, not black
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 export default function AddListing() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -243,7 +267,8 @@ export default function AddListing() {
       if (!currentUser) { navigate("/login"); return; }
 
       const imageUrls = [];
-      for (const photo of photos) {
+      for (const original of photos) {
+        const photo = await compressPhoto(original);
         const ext = photo.name.split(".").pop();
         const path = `${currentUser.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
         const { error: uploadError } = await supabase.storage.from("listings").upload(path, photo, { contentType: photo.type });
