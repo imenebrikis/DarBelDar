@@ -303,6 +303,7 @@ export default function Hero() {
           <img
             src="/hero-image.jpg"
             alt={t("home.hero.imgAlt")}
+            fetchPriority="high"
             className="w-full h-full object-cover rounded-2xl"
           />
         </div>
